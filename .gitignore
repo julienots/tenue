@@ -1,0 +1,20 @@
+node_modules/
+dist/
+shots/
+apk/build/
+*.idsig
+__pycache__/
+# clé de signature Android : ne jamais l'envoyer en ligne
+*.keystore
+*.jks
+# modèles de voix (250 Mo), voir README
+assets/voix/
+# essais de la toute première maquette
+/edit.py
+/face.js
+/film.js
+/flow.js
+/head.js
+/reps.js
+/sheet.py
+/shoot.js

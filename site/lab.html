@@ -1,0 +1,50 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#889}</style><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Rig, Track, KEYS } from './rig.js';
+import * as F from './figures.js';
+const W=300,H=300;
+const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x8a93a0);
+sc.add(new THREE.HemisphereLight(0xffffff,0x555555,1.6));const l=new THREE.DirectionalLight(0xffffff,2.5);l.position.set(3,5,2);sc.add(l);
+const cam=new THREE.PerspectiveCamera(24,1,.1,50);
+const g=(await new GLTFLoader().loadAsync('./athlete.glb')).scene;sc.add(g);
+g.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material.name==='peau')o.material=new THREE.MeshStandardMaterial({color:0xc98f6b,roughness:.6});}});
+const rig=new Rig(g);const t0=performance.now();F.initFigures(rig);const ms=performance.now()-t0;
+const M=(c)=>new THREE.MeshStandardMaterial({color:c});
+const bar=new THREE.Mesh(new THREE.CylinderGeometry(.0165,.0165,2.4,16),M(0xdddddd));bar.rotation.z=Math.PI/2;bar.position.y=2.45;sc.add(bar);
+const par=new THREE.Group();for(const x of[-.25,.25]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.5,16),M(0xdddddd));b.rotation.x=Math.PI/2;b.position.set(x,.36,0);par.add(b);}sc.add(par);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),M(0x667070));floor.rotation.x=-Math.PI/2;sc.add(floor);
+function shot(st,app,view=[4,.5,1.4]){bar.visible=app==='bar';par.visible=app==='para';const J=rig.apply(st,F.APPS[app]);
+ const c=view[3]?J.hand_l.clone():J.pelvis.clone().lerp(J.spine_03,.4);cam.position.set(c.x+view[0]*1.35,c.y+view[1],c.z+view[2]*1.35);cam.lookAt(c);r.render(sc,cam);return J;}
+window.sheet=(items,cols=6)=>{const cv=document.createElement('canvas');cv.width=W*cols;cv.height=H*Math.ceil(items.length/cols);const x=cv.getContext('2d');r.setSize(W,H,false);
+ items.forEach((it,i)=>{const f=it.track?null:F.FIGS[it.id];const st=it.st||(it.b?f.s2:f.s);const app=it.app||f.app;const J=shot(st,app,it.view);
+  const cl=rig.clearance(J,F.APPS[app]);x.drawImage(r.domElement,(i%cols)*W,Math.floor(i/cols)*H);x.fillStyle=cl.bar<0||cl.floor<-.02?'#f33':'#fff';x.font='13px sans-serif';
+  x.fillText(`${it.label||it.id}  th${st.th.toFixed(0)} b${cl.bar.toFixed(2)} s${cl.floor.toFixed(2)}`,(i%cols)*W+5,Math.floor(i/cols)*H+15);});return cv.toDataURL('image/jpeg',.85);};
+window.routeSheet=(a,b,n=12)=>{const A=F.FIGS[a],B=F.FIGS[b],tr=F.route(A,A.s,B);return sheet([...Array(n)].map((_,i)=>({st:tr.sample(tr.end*i/(n-1)),app:B.app,label:i?`${(tr.end*i/(n-1)).toFixed(2)}s`:a+'>'+b})),n>6?6:n);};
+window.trackSheet=(kind,app,n=12)=>{const tr=F[kind](rig,app,F.RESTS[app].s);return sheet([...Array(n)].map((_,i)=>({st:tr.sample(tr.end*i/(n-1)),app,label:`${kind} ${(tr.end*i/(n-1)).toFixed(2)}`})),6);};
+
+window.dynSheet=(id,n=18)=>{const f=F.FIGS[id],tr=f.track;return sheet([...Array(n)].map((_,i)=>({st:tr.sample(tr.end*i/(n-1)),app:f.app,view:[5.6,.3,.6],label:`${id} ${(tr.end*i/(n-1)).toFixed(2)}`})),6);};
+window.gaitSheet=()=>sheet([...Array(6)].map((_,i)=>({st:F.gait(rig,i/6),app:'sol',view:[4.4,.2,.3],label:'marche '+i})),6);
+window.dynCheck=()=>F.LIST.filter(f=>f.kind==='dyn').map(f=>{const app=F.APPS[f.app],n=Math.round(f.track.end*60);let bar=9,at=0,fl=9,v=0,vt=0,acc=0,at2=0,p=null,pv=null,hand=0;for(let i=0;i<=n;i++){const t=f.track.end*i/n,st=f.track.sample(t),J=rig.solve(st,app).J,c=rig.clearance(J,app);if(c.bar<bar){bar=c.bar;at=t;}fl=Math.min(fl,c.floor);
+ if(p){const d=J.pelvis.clone().sub(p).multiplyScalar(60);if(d.length()>v){v=d.length();vt=t;}if(pv){const a=d.distanceTo(pv)*60;if(a>acc){acc=a;at2=t;}}pv=d;}p=J.pelvis.clone();if(st.gL>.95)hand=Math.max(hand,Math.abs(Math.hypot(J.hand_l.y-app.y,J.hand_l.z)));}
+ return `${f.id} fin ${f.track.end.toFixed(2)} barre ${bar.toFixed(2)}@${at.toFixed(2)} sol ${fl.toFixed(2)} vmax ${v.toFixed(1)}@${vt.toFixed(2)} acc ${acc.toFixed(0)}@${at2.toFixed(2)} main ${hand.toFixed(3)} touches ${f.hits.map(x=>x.toFixed(2))}`;});
+// angle balayé autour de la barre en suivant la chaîne épaule > orteil : un saut = traversée
+const wind=(J,s,y)=>{let w=0,p=null;const pts=[];const ch=['spine_03','pelvis','thigh_'+s,'calf_'+s,'foot_'+s,'ball_'+s];
+ for(let i=0;i<ch.length-1;i++)for(let k=0;k<6;k++)pts.push(J[ch[i]].clone().lerp(J[ch[i+1]],k/6));pts.push(J['ball_'+s]);
+ for(const q of pts){const a=Math.atan2(q.y-y,q.z);if(p!==null){let d=a-p;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;w+=d;}p=a;}return w;};
+window.check=(tr,app,n=40)=>{let bar=9,fl=9,who='',at=0,v=0,prev=null,cross=0,W={};for(let i=0;i<=n;i++){const t=tr.end*i/n,J=rig.solve(tr.sample(t),app).J,c=rig.clearance(J,app);
+ if(c.bar<bar){bar=c.bar;who=c.who;at=t/tr.end;}fl=Math.min(fl,c.floor);if(prev)v=Math.max(v,J.foot_l.distanceTo(prev)/(tr.end/n));prev=J.foot_l;
+ if(app.type==='bar')for(const s of['l','r']){const w=wind(J,s,app.y),a=Math.atan2(J.spine_03.y-app.y,J.spine_03.z);if(W[s]!==undefined&&Math.abs(w-W[s])>2.5)cross++;W[s]=w;}}return{bar,fl,who,at,v,cross};};
+window.audit=(part=0,parts=1)=>{const out=[];const all=Object.values(F.FIGS);let i=0;for(const A of all)for(const B of all){if(A===B||A.app!==B.app||(i++)%parts!==part)continue;
+ const c=check(F.route(A,A.s,B),F.APPS[B.app]);if(c.bar<(/sat/.test(A.id+B.id)?-.03:-.012)||c.fl<-.03||c.v>8||c.cross)out.push(`${A.id}>${B.id} barre ${c.bar.toFixed(2)} ${c.who}@${c.at.toFixed(2)} sol ${c.fl.toFixed(2)} v${c.v.toFixed(1)} X${c.cross}`);}if(part===0)for(const A of all)if(A.kind==='rep')for(const k of['down','up']){const c=check(A[k],F.APPS[A.app]);if(c.bar<-.03||c.fl<-.03||c.cross)out.push(`${A.id} ${k} barre ${c.bar.toFixed(2)} ${c.who} sol ${c.fl.toFixed(2)}`);}return out;};
+window.tune=(name,pairs,iters,spread,sec)=>{const V=F.VIA[name],K=['th','tp','h','k','sp'],sp=[10,16,14,14,14];let best=-9,snap=null;const t0=performance.now();
+ const cost=()=>{let s=0,m=9,x=0;for(const[a,b]of pairs){const c=check(F.route(F.FIGS[a],F.FIGS[a].s,F.FIGS[b]),F.APPS.bar,26);m=Math.min(m,c.bar);x+=c.cross;s+=Math.max(0,c.v-6)*.02;}return Math.min(m,.035)-x*.3-s;};
+ best=cost();const start=best;while(performance.now()-t0<sec*1000&&best<.034){const old=V.map(v=>({...v[0]}));for(const v of V)K.forEach((k,i)=>{if(Math.random()<.4)v[0][k]=(v[0][k]||0)+(Math.random()-.5)*2*sp[i]*spread;});
+  for(const v of V){v[0].h=Math.min(Math.max(v[0].h,0),146);v[0].k=Math.min(Math.max(v[0].k,0),152);v[0].sp=Math.min(Math.max(v[0].sp,0),66);}
+  const c=cost();if(c>=best)best=c;else V.forEach((v,i)=>v[0]=old[i]);}
+ return `${start.toFixed(3)} -> ${best.toFixed(3)} `+JSON.stringify(V.map(v=>[Object.fromEntries(Object.entries(v[0]).map(([k,x])=>[k,Math.round(x)])),v[1]]));};
+window.F=F;window.ready={ms,A:rig.A,head:rig.R.head.p.toArray(),neck:rig.R.neck_01.p.y,elbow:rig.R.lowerarm_l.p.toArray(),sho:rig.R.upperarm_l.p.toArray(),knee:rig.R.calf_l.p.y,crown:new THREE.Box3().setFromObject(g).max.toArray()};
+</script>

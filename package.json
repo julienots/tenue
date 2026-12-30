@@ -1,0 +1,19 @@
+{
+  "name": "tenue",
+  "version": "2.0.0",
+  "description": "Jeu mobile de street workout en 3D",
+  "scripts": {
+    "dist": "bash dev/dist.sh",
+    "apk": "bash apk/build.sh",
+    "voir": "python3 -m http.server 8000 -d dist"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.170.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@fontsource/barlow": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2"
+  }
+}

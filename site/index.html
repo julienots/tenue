@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TENUE</title>
+<meta name="claude:search" content="Jeu mobile de street workout en 3D : tenir front lever, planche, maltese, lâcher et rattraper la barre, changer d'agrès, s'entraîner et battre des adversaires devant trois juges, du parc de quartier au championnat du monde.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="shade"></div>
+<div id="hud" hidden>
+  <div class="top">
+    <div class="who me"><b id="nMe">Toi</b><span id="sMe">0</span></div>
+    <div id="clock"><b id="time">45</b><i id="phase"></i></div>
+    <div class="who him"><b id="nHim"></b><span id="sHim">0</span></div>
+  </div>
+  <div id="chain"></div>
+  <div id="ring"><i></i><u></u><b></b></div>
+  <div class="low">
+    <div class="line"><div id="fig"></div><div id="hold"></div></div>
+    <div id="gauge"><div class="ok"></div><div class="best"></div><div id="needle"></div></div>
+    <div class="acts">
+    <div id="lift"><div class="rail"><u></u><i></i><b></b></div><em></em></div>
+    <div id="ways"></div>
+    </div>
+    <div class="en"><span>Endurance</span><div id="energy"><u></u><i></i></div></div>
+    <div class="pan"><div id="tabs"></div><div id="deck"></div></div>
+    <button id="fast">Accélérer</button>
+  </div>
+</div>
+<button id="pauseB" hidden aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<div id="pops"></div>
+<div id="banner"></div>
+<div id="screen"></div>
+<div id="load"><h1>TENUE</h1><p id="loadT">On monte la barre…</p></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
