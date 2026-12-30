@@ -40,3 +40,13 @@ Repères : y vers le haut, l'athlète regarde vers +z. `th` : 0 suspendu, -180 a
 
 ## Pas encore vérifié
 APK jamais installé sur un vrai téléphone, fluidité inconnue, son jamais écouté, difficulté réglée avec un robot.
+
+## Où on en est (30 décembre, à reprendre ici)
+Fait et poussé : moteur d'élans (`site/elans.js`), nouvelles figures, note en cinq catégories et cinq juges, difficulté réglée avec `bash dev/sims.sh 3 .6`, contrôle des tenues `bash dev/statiques.sh`, enchaînement en images `node dev/combo.js`.
+En cours, pas encore branché au jeu : les nouveaux corps, dossier `atelier/`.
+- `base.py` lit le corps MakeHuman (CC0) et ajuste les pièces `.mhclo`. `morpho.py` : 15 morphologies et visages, 6 déformations (effort, clignement, souffle, joie, inspiration, muscles contractés). `tissus.py` : short, jogging, tee-shirt et débardeur simulés dans Blender (`pip install bpy`) ; il tourne, mais le résultat n'a pas encore été regardé.
+- `SOURCES` = dossier contenant `targets.npz` (cibles MakeHuman) et `packs/` (paquets CC0 de files.makehumancommunity.org : makehuman_system_assets, skins02). Ils ne sont pas dans le dépôt, il faut les retélécharger.
+- Retenus : chaussures shoes05 et shoes06, cheveux short01, short04 et afro01, peaux young_caucasian_male et young_african_male, relief `skin_male_african_middleage_NRM`. Ne pas prendre les pièces marquées AGPL dans leur `.mhclo`.
+- Suite prévue : un fichier binaire (topologie partagée, positions et articulations par athlète), un module qui monte le corps dans le jeu, une nouvelle peau, puis public et juges avec les mêmes pièces.
+Reste ensuite : lieux et agrès, barre qui fléchit, textes qui se chevauchent en jeu, speaker, sons, test de migration d'une ancienne sauvegarde, contrôle final complet, statuts des écarts dans `docs/REFERENCES.md`, APK (augmenter versionCode, demander la clé).
+L'APK du dépôt est toujours l'ancienne 2.0.
