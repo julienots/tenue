@@ -111,7 +111,8 @@ export class Round {
     const pts = this.fails >= 3 ? 0 : comboPts(c);
     if (pts > 0 && !this.free) { this.stats.combo += pts; this.stats.combos.push(c.length); this.on('combo', { n: c.length, pts }); }
   }
-  link1(kind, f, q, niv = f.niv) { this.links.push({ kind, niv, q }); this.stats.long = Math.max(this.stats.long, this.links.length); }
+  // une figure déjà montrée garde l'enchaînement en vie, mais n'ajoute rien
+  link1(kind, f, q, niv = f.niv, fresh = this.repeat) { if (!fresh) return; this.links.push({ kind, niv, q }); this.stats.long = Math.max(this.stats.long, this.links.length); }
   addForm(q) { this.stats.form.push(q); }
   award(kind, pts, f, q, label) {
     this.stats[kind] += pts;
@@ -230,7 +231,7 @@ export class Round {
     const D = this.dyn, a = this.athlete;
     for (const [i, h] of D.hits.entries()) {
       if (h.q !== null) continue;
-      if (!this.human && a.t >= h.t) { h.q = clamp(this.rival.tech + Math.random() * .3 - .1, .3, 1); if (Math.random() < (1 - this.rival.tech) * .3 * this.weak(D.f)) h.q = 0; }
+      if (!this.human && a.t >= h.t) { h.q = clamp(this.rival.tech + Math.random() * .3 - .1, .3, 1); if (Math.random() < (1 - this.rival.tech) * .22 * this.weak(D.f)) h.q = 0; }
       else if (this.human && a.t > h.t + .2 * this.ease) { h.q = 0; this.on('hit', 0); }
       if (h.q === 0 && D.catchAt === h.t) return this.slip('rattrape');
     }
@@ -310,8 +311,9 @@ export class Round {
       else {
         if (this.link) {
           const [nom, niv] = this.link, q = 1 - .35 * a.fatigue;
-          this.link1('force', f, q, niv);
-          this.award('force', POINTS(niv) * .55 * q * this.first('lien' + nom) * (this.byHand ? 1.25 : 1), f, q, nom);
+          const fresh = this.first('lien' + nom);
+          this.link1('force', f, q, niv, fresh);
+          this.award('force', POINTS(niv) * .55 * q * fresh * (this.byHand ? 1.25 : 1), f, q, nom);
         }
         a.tension = 1;
         if (f.kind === 'rep') { this.tapQ = null; if (this.human) this.begin(null, RISE.has(f.id) ? 1 : -1); else a.startRep(); }
@@ -421,7 +423,7 @@ export class Round {
     const R = this.rival;
     this.goal = 2.15 + Math.random() * 1.3 + (f.kind === 'rep' ? .2 : 0);
     this.goalReps = 2 + (Math.random() * 2 | 0);
-    this.doom = f.niv >= R.niv - 1 && Math.random() < (1 - R.tech) * .38 * this.weak(f);
+    this.doom = f.niv >= R.niv - 1 && Math.random() < (1 - R.tech) * .3 * this.weak(f);
   }
   // les enchaînements signés d'abord, dans l'ordre où il les travaille ; ensuite il improvise
   next() {
@@ -450,16 +452,13 @@ export class Round {
 }
 
 // les meilleures figures débloquées, variées, pour remplir un passage
-export function autoDeck(app, has, n = 6) {
+export function autoDeck(app, has) {
   const pool = LIST.filter((f) => f.app === app && has(f.id)).sort((a, b) => b.niv - a.niv);
-  // quatre tenues, une ou deux répétitions, et une figure facile pour reprendre la main
-  const hold = pool.filter((f) => f.kind === 'hold'), rep = pool.filter((f) => f.kind === 'rep');
-  const pick = [...hold.slice(0, n - 2), ...rep.slice(0, 1)];
-  const easy = hold.find((f) => !pick.includes(f) && f.niv <= 5) || hold[n - 2];
+  // un passage équilibré, comme le jury l'attend : quatre tenues dont une facile pour reprendre la main, deux élans, une série, une sortie
+  const hold = pool.filter((f) => f.kind === 'hold'), swing = pool.filter((f) => f.kind === 'dyn' && !f.exit).slice(0, 2), exit = pool.find((f) => f.exit), rep = pool.filter((f) => f.kind === 'rep');
+  const n = 7 - swing.length - (rep.length ? 1 : 0) - (exit ? 1 : 0), pick = [...hold.slice(0, n), ...swing, ...rep.slice(0, 1)];
+  const easy = hold.find((f) => !pick.includes(f) && f.niv <= 5) || hold[n];
   if (easy) pick.push(easy);
-  const dyn = pool.find((f) => f.kind === 'dyn' && !f.exit);
-  if (dyn) pick.splice(3, 1, dyn);
-  const exit = pool.find((f) => f.exit);
-  if (exit && pick.length < 8) pick.push(exit);
+  if (exit) pick.push(exit);
   return pick.sort((a, b) => b.niv - a.niv).map((f) => f.id);
 }

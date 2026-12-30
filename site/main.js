@@ -694,10 +694,10 @@ async function qualif(m) {
   on('#menu', () => (ok ? bracket(career) : career()));
 }
 // note d'un passage seul : chaque catégorie sur 10, la créativité sur 5
-const REF = { stat: 260, dyn: 130, force: 200, combo: 150, crea: 95 };
+const REF = { stat: 450, dyn: 130, force: 120, combo: 350, crea: 70 };
 const note45 = (c) => CATS.reduce((a, [k, , max]) => a + max * (1 - Math.exp(-c[k] / REF[k])), 0);
 // note attendue d'un engagé
-const qScore = (r) => 45 * (1 - Math.exp(-(.12 + r.niv * .105) * (.7 + .4 * r.tech))) * (.9 + Math.random() * .16);
+const qScore = (r) => (4 + 3.3 * r.niv * (.7 + .35 * r.tech)) * (.92 + Math.random() * .16);
 const rivalTraits = (r) => ({ force: r.niv * .9 + (r.tech - .75) * 9, endu: r.niv, equi: 5 });
 async function battle(m) {
   const passes = m.career && save.phase === 3 ? 3 : 2;
@@ -741,7 +741,7 @@ export function verdict(g) {
     const row = { k, n, max: max * 5, a: 0, b: 0 }, s = A[k] + B[k];
     for (const j of jury) {
       if (!s) { j.a += max / 2; j.b += max / 2; row.a += max / 2; row.b += max / 2; continue; }
-      const p = clamp(.5 + (A[k] / s - .5) * (j.eye === k ? 1.35 : 1.1) + (Math.random() - .5) * .07, 0, 1);
+      const m = REF[k] * .1, p = clamp(.5 + ((A[k] + m) / (s + 2 * m) - .5) * (j.eye === k ? 1.35 : 1.1) + (Math.random() - .5) * .07, 0, 1);
       let a = Math.round(p * max * 2) / 2; if (a === max / 2) a += p >= .5 ? .5 : -.5;
       j.a += a; j.b += max - a; row.a += a; row.b += max - a;
     }
@@ -759,7 +759,7 @@ async function results(m, g, v, nm) {
   shot('result', 'result', 0, .03, 1.5);
   const win = v.res > 0;
   say('juges', 2);
-  screen(`<h2 id="ttl">Les juges délibèrent</h2><div class="sp"></div>${v.rows.map((r) => `<div class="judge"><span class="${r.a > r.b ? 'w' : ''}">${dec(r.a)}</span><b>${r.n}<i><u style="width:${r.a / r.max * 100}%"></u></i></b><span class="${r.b > r.a ? 'w' : ''}">${dec(r.b)}</span></div>`).join('')}<div class="judge tot"><span class="${v.res > 0 ? 'w' : ''}">${dec(v.a)}</span><b>Total<small>${v.jury.map((j) => `${dec(j.a)}–${dec(j.b)}`).join(' · ')}</small></b><span class="${v.res < 0 ? 'w' : ''}">${dec(v.b)}</span></div><div id="after"></div>`, 'side');
+  screen(`<h2 id="ttl">Les juges délibèrent</h2><div class="sp"></div>${v.rows.map((r) => `<div class="judge"><span class="${r.a > r.b ? 'w' : ''}">${dec(r.a)}</span><b>${r.n}<i><u style="width:${r.a / r.max * 100}%"></u></i></b><span class="${r.b > r.a ? 'w' : ''}">${dec(r.b)}</span></div>`).join('')}<div class="judge tot"><span class="${v.res > 0 ? 'w' : ''}">${dec(v.a)}</span><b>Total</b><span class="${v.res < 0 ? 'w' : ''}">${dec(v.b)}</span></div><div class="jury">${v.jury.map((j) => `<div><em>${j.nom.split(' ')[0]}</em><b class="${j.a > j.b ? 'w' : ''}">${dec(j.a)}</b><b class="${j.b > j.a ? 'w' : ''}">${dec(j.b)}</b></div>`).join('')}</div><div id="after"></div>`, 'side');
   for (const j of scr.querySelectorAll('.judge')) { await wait(850); if (game !== g) return; j.classList.add('on'); sound.tick(3); }
   await wait(900);
   if (game !== g) return;
@@ -895,7 +895,7 @@ $('#load').classList.add('off');
 setTimeout(() => $('#load').remove(), 700);
 
 // accès pour les tests automatiques
-window.__t = { get r() { return current; }, get g() { return game; }, save, FIGS, LIST, D, advance, moveCam, world, camera, cam, me, him, sound, step(s) { for (let i = 0; i < s * 60; i++) advance(1 / 60); for (let i = 0; i < 40; i++) { moveCam(.05); world.update(.01, camera); } },
+window.__t = { verdict, get r() { return current; }, get g() { return game; }, save, FIGS, LIST, D, advance, moveCam, world, camera, cam, me, him, sound, step(s) { for (let i = 0; i < s * 60; i++) advance(1 / 60); for (let i = 0; i < 40; i++) { moveCam(.05); world.update(.01, camera); } },
   frame(s) { for (let i = 0; i < s * 60; i++) { advance(1 / 60); moveCam(1 / 60); world.update(1 / 60, camera); } },
   // joue une suite donnée, sans erreur : pour regarder un enchaînement
   play(ids, who) {

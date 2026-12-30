@@ -285,7 +285,7 @@ export function initFigures(rig) {
       const raw = new Track([{ t: 0, s }, ...K.map((k) => ({ t: k.u * o.dur, s: k.s })), { t: o.dur, s: s2 }]);
       // la barre glisse le long du dos sans jamais entrer dedans
       K.length = 0;
-      for (let i = 1; i < 26; i++) { const k = { u: i / 26, s: raw.sample(o.dur * i / 26) }; for (let n = 0; n < 60 && rig.clearance(rig.solve(k.s, APPS[app]).J, APPS[app]).bar < .02; n++) k.s.th -= .8; K.push(k); }
+      for (let i = 1; i < 26; i++) { const k = { u: i / 26, s: raw.sample(o.dur * i / 26) }; for (let n = 0; n < 60 && rig.clearance(rig.solve(k.s, APPS[app]).J, APPS[app]).bar < .026; n++) k.s.th -= .8; K.push(k); }
       f.down = new Track([{ t: 0, s }, ...K.map((k) => ({ t: k.u * o.dur, s: k.s })), { t: o.dur, s: s2 }]);
       f.up = new Track([{ t: 0, s: s2 }, ...K.map((k) => ({ t: (1 - k.u) * o.dur * .85, s: k.s })).reverse(), { t: o.dur * .85, s }]);
     }
@@ -435,11 +435,11 @@ export function route(from, fromState, to, v0) {
     const spot = (zone, w) => (zone === 'B' ? FIGS.bl_tuck.s : zone === 'O' ? S(w > .4 ? { ...over, tp: 44, th: -202, h: -4 } : over) : S(w > .55 ? { th: -50, tp: -58, h: 6, k: 88, sp: 6 } : { th: -22, tp: -46, h: 118, k: 118, sp: 22, sh: 2 }));
     if (bar && z !== y && gripFar(prev, NARROW)) swap(spot(z, prev.wL), NARROW);
     if (from.id === 'fl_touch' && z !== y) pass(FIGS.fl.s, .5);
-    if (/^sat/.test(from.id) && /^sat/.test(to.id)) pass({ ...mix(prev, T, .5), th: -62, tp: -78 }, .7);
-    if (from.id === 'rev_pl' && y !== 'P') pass({ ...FIGS.l_sit.s, th: -160, tp: -48, hL: 96, hR: 96, kL: 80, kR: 80 }, .7);
+    if (z === y && /^sat/.test(from.id) && /^sat/.test(to.id)) pass({ ...mix(prev, T, .5), th: -62, tp: -78 }, .7);
+    if (from.id === 'rev_pl' && y !== 'P') pass({ ...FIGS.l_sit.s, th: -160, tp: -48, hL: 100, hR: 100, kL: 96, kR: 96 }, .7);
     if (z !== y) via(VIA[z + '>' + y] || []);
     if (to.id === 'fl_touch' && z !== y) pass(FIGS.fl.s, .6);
-    if (to.id === 'rev_pl') { if (from.rest) pass(FIGS.l_sit.s, .5); pass({ ...FIGS.l_sit.s, th: -160, tp: -48, hL: 96, hR: 96, kL: 80, kR: 80 }, .7); }
+    if (to.id === 'rev_pl') { if (from.rest) pass(FIGS.l_sit.s, .5); pass({ ...FIGS.l_sit.s, th: -160, tp: -48, hL: 100, hR: 100, kL: 96, kR: 96 }, .7); }
     if (bar && gripFar(prev, target)) swap(spot(y, Math.max(prev.wL, target.wL)), target);
     if (/^(pl_bent|el)$/.test(to.id) && z !== 'P') pass(FIGS.pl_adv.s, .8);
   }
@@ -473,7 +473,7 @@ export function launchFrom(from, state, fig, v0) {
 // au sol : là où un pied passerait dessous, on remonte les genoux juste ce qu'il faut
 function grounded(track, app) {
   const low = (s) => { const J = R.solve(s, app).J; return Math.min(J.foot_l.y - .085, J.ball_l.y - .03, J.foot_r.y - .085, J.ball_r.y - .03); };
-  for (let pass = 0; pass < 4; pass++) {
+  for (let pass = 0; pass < 7; pass++) {
     const n = Math.ceil(track.end / .07), add = [];
     let worst = null;
     for (let i = 1; i <= n; i++) {
@@ -484,7 +484,11 @@ function grounded(track, app) {
     if (!add.length) break;
     for (const w of add) {
       const s = { ...w.s };
-      for (let i = 0, y = w.y; i < 40 && y < .006; i++) { const d = Math.min(4, (.01 - y) * 60 + .3); s.hL = Math.min(150, s.hL + d); s.hR = Math.min(150, s.hR + d); y = low(s); }
+      for (let i = 0, y = w.y; i < 60 && y < .006; i++) {
+        const d = Math.min(4, (.01 - y) * 60 + .3);
+        if (s.tp < 45 || s.wL < .5 || s.hL + s.hR < 292) { s.hL = Math.min(150, s.hL + d); s.hR = Math.min(150, s.hR + d); } else { s.tp += d * .6; s.kL = Math.min(152, s.kL + d); s.kR = Math.min(152, s.kR + d); }
+        y = low(s);
+      }
       const near = track.k.findIndex((k, i) => i && i < track.k.length - 1 && Math.abs(k.t - w.t) < .05);
       if (near > 0) track.k[near] = { t: track.k[near].t, s }; else track.k.push({ t: w.t, s });
     }

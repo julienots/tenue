@@ -151,6 +151,10 @@ button:focus-visible{outline:2px solid var(--hot2);outline-offset:2px}
 .judge span.w{color:var(--hot2)}
 .judge b i{display:block;height:4px;border-radius:9px;margin-top:5px;background:#ffffff26;overflow:hidden}
 .judge b u{display:block;height:100%;border-radius:9px;background:var(--hot2)}
+.jury{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:2px 0 10px;text-align:center;font-variant-numeric:tabular-nums}
+.jury em{display:block;font-style:normal;font-size:12px;color:var(--dim)}
+.jury b{display:block;font:600 16px var(--cond);color:var(--dim);line-height:1.25}
+.jury b.w{color:var(--hot2)}
 .judge.tot{background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--hot2)}
 .card.sm{padding:14px 18px}
 .card{background:var(--panel);border-radius:30px;padding:20px}

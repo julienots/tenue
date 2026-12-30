@@ -144,7 +144,7 @@ const frontflip = release({ at: 1.72, w: 2.7, air: .78, to: 1.12, tp: 360, r: .9
   pose: () => ({ h: 118, hL: 118, hR: 118, kL: 126, kR: 126, sp: 36, hd: 20, sh: -4, ...both(.16, -.3, .72) }) });
 const frisbee = release({ at: 1.5, w: 2.6, air: .74, to: 1.2, tp: 0, ro: 360, r: .92, tuck: (u) => smooth(.06, .3, u) * (1 - smooth(.6, .88, u)),
   pose: () => ({ hL: 104, hR: 104, kL: 112, kR: 112, sp: 26, aL: 10, aR: 10, hd: 0, sh: 0, ...both(.22, -.2, .6) }) });
-const alley = release({ at: .3, w: 3, lift: uprise(-146, 30, .95, 104, 136), air: .84, to: .95, flip: true, tp: 0, tw: 360, tw0: 180, r: .84, wc: -.8, let: [.05, .3],
+const alley = release({ at: .3, w: 3, lift: uprise(-146, 32, .95, 108, 138), air: .84, to: .95, flip: true, tp: 0, tw: 360, tw0: 180, r: .84, wc: -.8, let: [.05, .3],
   tuck: (u) => smooth(.04, .25, u) * (1 - smooth(.6, .9, u)), pose: () => ({ hL: 128, hR: 126, kL: 136, kR: 133, sp: 30, hd: -4, sh: -4, ...both(.3, -.5, .45) }) });
 
 // skin the cat lancé, sans vrille : les pieds passent sous la barre entre les bras, le corps se déplie vers le ciel, reprise derrière
