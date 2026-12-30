@@ -49,7 +49,20 @@ Grincement de la barre, souffle, magnésie, foule qui monte pendant la tenue, sp
 - Entre les contests, une séance par jour : force, endurance, technique ou repos. Les qualités montent avec le travail fait.
 - Expérience, niveaux, style à débloquer, objectifs du jour, trophées, records de tenue.
 - Speaker, foule qui suit l'athlète des yeux, participants, juges, trois musiques de battle, confettis.
-- Portrait et paysage, rotation en pleine partie. APK hors ligne (`apk/build.sh`, clé `apk/tenue.keystore` à conserver).
+- Portrait et paysage, rotation en pleine partie. APK hors ligne (`apk/build.sh`, clé `tenue.keystore` à garder hors du dépôt).
+
+## Version 3 : comme en vrai
+**Le prompt.** Un pratiquant regarde dix secondes et dit « c'est exactement ça ». Tout ce qui est montré (posture, nom, difficulté, combo, règle, agrès) s'appuie sur `docs/REFERENCES.md`, qui sépare le sourcé de l'estimé. Rien n'est inventé en silence. Personnages fictifs, aucun vrai nom ni visage.
+
+1. **Figures.** Inclinaisons calculées avec les vraies masses du corps. Manna, maltese, victorian, SAT, croix refaites. Ajouts : front lever touch, SAT back lever, reverse planche, hefesto, japanese handstand.
+2. **Dynamiques.** Swing 360 et 720 au balancier arrière, 540 et 900 au balancier avant, shrimp flip, geinger, frontflip regrab, alley-oop, frisbee, grands tours, flyaway et sorties vrillées. Elles s'enchaînent sans arrêt : la reprise relance le balancier.
+3. **Corps vivant.** Omoplates, doigts, tête, souffle, muscles contractés selon la figure, visage à l'effort, fatigue lisible (tremblement, bassin, coudes, jambes).
+4. **Athlètes.** Un modèle par athlète fait dans Blender : morphologie, visage, peau, cheveux, vêtements amples, chaussures.
+5. **Agrès et lieux.** Barre à 2,40 m et 33 mm qui fléchit, parallettes basses, bois, sangles, magnésie, usure, matières photo libres de droits.
+6. **Compétition.** Qualification seul, puis battle en deux passages alternés. Cinq juges, cinq catégories (statiques, dynamiques, force dynamique, combos sur 10, créativité sur 5), points partagés en battle. Figure répétée : ne compte plus. Raté : zéro, combo cassé. Arrêt net en fin de série.
+7. **Progression.** Difficultés et ordre calés sur le barème officiel 2026. Ancienne sauvegarde relue sans perte.
+8. **Écran.** Rien ne cache l'athlète. Portrait et paysage. Qualité qui s'ajuste seule pour tenir 60 images/s.
+9. **Son.** Chaque bruit suit le geste : barre, anneaux, souffle, magnésie, réception, foule, speaker.
 
 ## Vérifié
 - Toutes les transitions possibles entre figures d'un même agrès (audit automatique) ; dernier défaut corrigé.
