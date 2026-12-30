@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { APPS, FIGS, RESTS, LIST, MOVES, initFigures, linkMove } from './figures.js';
 import { Athlete } from './athlete.js';
 import { World, VENUES } from './world.js';
-import { Round, autoDeck, emptyStats, execution, total } from './round.js';
+import { Round, autoDeck, emptyStats, total, cats, CATS } from './round.js';
 import { Sound } from './audio.js';
 import * as D from './data.js';
 
@@ -25,6 +25,12 @@ if (!save.v) {
   if (save.phase > 0) save.phase++;
   const p = (save.pts || 0) * .3; for (const k in save.stats) save.stats[k] = Math.min(10, save.stats[k] + p / 3);
   save.xp = Math.max(save.xp, (save.wins || 0) * 90); save.reserve = 1; save.v = 2; delete save.pts;
+}
+if (save.v === 2) {
+  // version 3 : nouvelles figures glissées dans les familles. Ce qui était ouvert reste ouvert
+  const N = Object.fromEntries(D.V2_NEED.split(' ').map((x) => x.split(':'))), ok = (id, f) => D.START.includes(id) || (save.rec[id] || 0) > 0 || (f.indexOf(id) > 0 && (save.hold[f[f.indexOf(id) - 1]] || 0) >= +N[f[f.indexOf(id) - 1]] && ok(f[f.indexOf(id) - 1], f));
+  save.open = {}; for (const f of D.V2_FAMILIES) for (const id of f) if (ok(id, f)) save.open[id] = 1;
+  save.v = 3;
 }
 save.look = { ...D.ME, ...save.look };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* stockage indisponible */ } };
@@ -60,7 +66,7 @@ for (const [k, r] of Object.entries(D.RIVALS)) { r.key = k; r.favFigs = new Set(
 const famOf = (id) => D.FAMILIES.find((f) => f.figs.includes(id));
 const worked = (id) => (save.hold[id] || 0) >= D.need(FIGS[id]);
 const unlocked = (id) => {
-  if (D.START.includes(id)) return true;
+  if (D.START.includes(id) || save.open?.[id]) return true;
   const f = famOf(id), i = f.figs.indexOf(id);
   return i > 0 && (worked(f.figs[i - 1]) || (save.rec[id] || 0) > 0) && unlocked(f.figs[i - 1]);
 };
@@ -138,7 +144,7 @@ function moveCam(dt, cut) {
   cam.tgt.lerp(_c, k);
   let az = cam.az, el = cam.el;
   if (cam.mode === 'play') {
-    cam.wantAz = (flying ? .16 : walking ? .75 : .52) + Math.sin(cam.drift * .19) * .16;
+    cam.wantAz = ((flying ? .16 : walking ? .75 : .52) + Math.sin(cam.drift * .19) * .16) * (focus.flip ? -1 : 1);
     cam.az += (cam.wantAz - cam.az) * k * .7; az = cam.az;
     cam.el += (.05 + Math.sin(cam.drift * .13) * .04 - cam.el) * k; el = cam.el;
   } else if (cam.mode === 'show') {
@@ -248,7 +254,7 @@ let breathT = 0, lastTen = false, chantT = 0;
 function drawHud(r, dt) {
   const s = r.state, a = r.athlete, f = a.mode === 'move' || a.mode === 'dyn' ? a.next : r.fig;
   const holding = s === 'hold' && r.fig.kind === 'hold';
-  $('#fig').textContent = r.over || !r.live && s !== 'walk' ? '' : a.falling ? 'Rattrapage' : s === 'dyn' ? r.dyn?.f.nom || '' : s === 'walk' || ((a.mode === 'mount' || a.mode === 'leave') && r.travel) ? 'Vers : ' + APPS[r.travel?.app || r.app].nom.toLowerCase() : s === 'stand' ? 'Au sol : choisis ta suite' : f.nom;
+  $('#fig').textContent = r.over || !r.live && s !== 'walk' ? '' : a.falling ? 'Rattrapage' : s === 'dyn' ? r.dyn?.f.nom || '' : s === 'swing' ? (r.queue ? 'Ensuite : ' + r.queue.nom.toLowerCase() : 'Balancier') : s === 'walk' || ((a.mode === 'mount' || a.mode === 'leave') && r.travel) ? 'Vers : ' + APPS[r.travel?.app || r.app].nom.toLowerCase() : s === 'stand' ? 'Au sol : choisis ta suite' : f.nom;
   $('#hold').textContent = holding ? r.hold.toFixed(1) + ' s' : r.d?.rep || s === 'rep' ? '×' + r.reps : '';
   $('#hold').classList.toggle('ok', holding && r.valid);
   $('#gauge').classList.toggle('on', s === 'hold' && r.live && !r.over);
@@ -265,7 +271,7 @@ function drawHud(r, dt) {
   // élan : le cercle se referme sur l'instant où il faut toucher
   const h = r.human && s === 'dyn' ? r.dyn?.hits.find((x) => x.q === null) : null, left = h ? h.t - a.t : 9;
   $('#ring').classList.toggle('on', !!h && left < .85);
-  if (h) { $('#ring i').style.transform = `scale(${1 + Math.max(-.12, left) * 2.1})`; $('#ring b').textContent = h.t === r.dyn.f.catchAt ? 'Rattrape' : r.dyn.f.exit && h === r.dyn.hits[1] ? 'Réception' : r.dyn.f.free ? 'Lâche' : 'Pousse'; }
+  if (h) { $('#ring i').style.transform = `scale(${1 + Math.max(-.12, left) * 2.1})`; $('#ring b').textContent = h.t === r.dyn.catchAt ? 'Rattrape' : r.dyn.f.exit && h === r.dyn.hits[1] ? 'Réception' : r.dyn.f.free ? 'Lâche' : 'Pousse'; }
   const w = holding && r.human && !r.over ? r.ways() : {}, key = holding ? r.fig.id : '';
   $('#ways').classList.toggle('on', !!(w.up || w.down));
   if ((w.up || w.down) && $('#ways').dataset.k !== key) {
@@ -283,7 +289,7 @@ function drawHud(r, dt) {
     if (r.live && !r.over && t === 10 && !lastTen) { lastTen = true; say('dix', 2); }
   }
   $('#chain').classList.toggle('on', r.chain > 1);
-  if (r.chain > 1) $('#chain').innerHTML = `Combo ${r.chain}<small>points ×${r.mult().toFixed(2)}</small>`;
+  if (r.chain > 1) $('#chain').innerHTML = `Combo ${r.chain}<small>${[['stat', 'Tenue'], ['dyn', 'Élan'], ['force', 'Force']].map(([k, n]) => `<i class="${r.links.some((x) => x.kind === k) ? 'on' : ''}">${n}</i>`).join('')}</small>`;
   breathT -= dt; chantT -= dt;
   if (breathT < 0 && r.live) { breathT = 1.9 - a.fatigue; if (a.fatigue > .25) sound.breath(a.fatigue); }
   if (chantT < 0 && !r.free && s === 'hold' && a.fatigue > .5) { chantT = 11; sound.chant(); world.cheer(.5); say(pick(['t1', 't2', 'h3'])); }
@@ -299,7 +305,7 @@ function call(f, q, chain, label) {
   const id = f.id;
   if (label === 'Muscle-up') return say('x_mu');
   if (/press/i.test(label || '')) return say('x_press');
-  const k = f.kind === 'dyn' ? (/giant/.test(id) ? 'x_giant' : /360|720/.test(id) ? 'x_360' : 'x_salto') : f.kind === 'rep' ? (/push_90/.test(id) ? 'x_90' : /press/.test(id) ? 'x_press' : /pull|raise/.test(id) ? 'x_pull' : /push/.test(id) && !/hs/.test(id) ? 'x_push' : 'x_rep')
+  const k = f.kind === 'dyn' ? (/giant/.test(id) ? 'x_giant' : /360|540|720|900/.test(id) ? 'x_360' : 'x_salto') : f.kind === 'rep' ? (/push_90/.test(id) ? 'x_90' : /press/.test(id) ? 'x_press' : /pull|raise/.test(id) ? 'x_pull' : /push/.test(id) && !/hs/.test(id) ? 'x_push' : 'x_rep')
     : /2f/.test(id) ? 'x_2f' : /_th/.test(id) ? 'x_th' : /_oa/.test(id) ? 'x_bras' : /malt/.test(id) ? 'x_malt' : /cross|inv/.test(id) ? 'x_croix' : /vic/.test(id) ? 'x_vic' : /sat/.test(id) ? 'x_sat' : /manna/.test(id) ? 'x_manna'
     : /^(r_)?fl(_strad|_half|_wide)?$/.test(id) ? 'x_fl' : /^(r_)?bl(_strad|_wide)?$/.test(id) ? 'x_bl' : /^(b_|s_|r_)?pl(_sup)?$/.test(id) ? 'x_pl' : /hs/.test(id) ? 'x_hs' : null;
   if (chain >= 5 && Math.random() < .5) return say(pick(['k1', 'k2', 'k3']));
@@ -323,14 +329,16 @@ function handler(human, r) {
     if ((ev === 'rest' || ev === 'stand') && human) markDeck(R);
     if (ev === 'second' && d <= 5) sound.tick(d);
     if (ev === 'hit' && human) { if (d > .5) { sound.good(d > .9 ? 3 : 1); navigator.vibrate?.(15); } sound.whoosh(); pop(d > .9 ? 'Pile au bon moment' : d > .6 ? 'Bien' : d > 0 ? 'Limite' : 'Trop tard', '', d < .4); if (R.dyn?.f.free) slowmo = .5; }
+    if (ev === 'apps' && human) { goal('apps', 1); }
+    if (ev === 'combo' && human && d.n > 2) pop(`Combo de ${d.n}`, `+${Math.round(d.pts)}  combos`);
     if (ev === 'award') {
       const n = d.f.niv;
-      if (human || d.kind === 'stat' || d.f.kind === 'dyn') pop(d.label || d.f.nom, `${R.free ? '' : '+' + Math.round(d.pts) + '  '}${grade(d.q)}`);
+      if (human || d.kind === 'stat' || d.f.kind === 'dyn') pop(d.label || d.f.nom, R.free ? grade(d.q) : d.pts ? `+${Math.round(d.pts)}  ${grade(d.q)}` : 'Déjà faite, ne compte plus');
       if (human) sound.good(R.chain - 1);
       world.cheer(.25 + n * .07); sound.cheer(.05 + n * .06);
       if (!R.free) call(d.f, d.q, R.chain, d.label);
       if (n >= 7) (R.athlete === me ? him : me).cheer();
-      if (human) { if (!R.free) { save.c.combo = Math.max(save.c.combo, R.chain); goal('combo', R.chain); } if (d.label === 'Changement d’agrès') goal('apps', 1); if (!freeAll) gainXp(n * (R.free ? .5 : 1.2) * d.q); }
+      if (human) { if (!R.free) { save.c.combo = Math.max(save.c.combo, R.chain); goal('combo', R.chain); } if (!freeAll) gainXp(n * (R.free ? .5 : 1.2) * d.q); }
       scores();
       if (human) markDeck(R);
     }
@@ -623,7 +631,7 @@ function prepare(m) {
   let app = m.apps[0];
   const draw = () => {
     const pool = LIST.filter((f) => f.app === app && has(f.id)).sort((a, b) => b.niv - a.niv), deck = [...deckOf(app)];
-    screen(`${back(m.rival ? `${m.title} : ${m.rival.nom}` : m.title)}<p>${m.rival ? `${m.rival.style}. Difficulté maîtrisée : ${m.rival.niv} sur 10.` : 'Un passage de 45 secondes devant les juges. Les huit meilleurs scores passent.'} Choisis jusqu’à 8 figures par agrès, les refaire ne rapporte presque rien.</p><div class="seg">${m.apps.map((a) => `<button data-a="${a}" class="${a === app ? 'on' : ''}">${APPS[a].court}<small>${deckOf(a).length}</small></button>`).join('')}</div><div class="list cols">${pool.map((f) => it(f, '', deck.includes(f.id) ? 'sel' : '')).join('')}</div><div style="height:16px"></div><div class="row stick"><button class="btn mid" id="auto">Auto</button><button class="btn main mid" id="go">Au battle</button></div>`, 'solid');
+    screen(`${back(m.rival ? `${m.title} : ${m.rival.nom}` : m.title)}<p>${m.rival ? `${m.rival.style}. Difficulté maîtrisée : ${m.rival.niv} sur 10.` : 'Un passage de 60 secondes, seul devant les juges. Les huit meilleures notes passent.'} Choisis jusqu’à 8 figures par agrès. Une figure déjà faite ne compte plus.</p><div class="seg">${m.apps.map((a) => `<button data-a="${a}" class="${a === app ? 'on' : ''}">${APPS[a].court}<small>${deckOf(a).length}</small></button>`).join('')}</div><div class="list cols">${pool.map((f) => it(f, '', deck.includes(f.id) ? 'sel' : '')).join('')}</div><div style="height:16px"></div><div class="row stick"><button class="btn mid" id="auto">Auto</button><button class="btn main mid" id="go">Au battle</button></div>`, 'solid');
     on('#bk', () => (m.career ? career() : freeMenu()));
     on('[data-a]', (b) => { app = b.dataset.a; draw(); });
     on('.it', (b) => {
@@ -642,8 +650,8 @@ function tutorial() {
     const T = [['Tenir', 'En position, une aiguille bouge sur la jauge. Pose ton pouce sur la scène et glisse à gauche ou à droite pour la garder au centre. À 2 secondes, la figure est validée.'],
       ['Bouger au doigt', 'Glisse vers le haut ou le bas et ton athlète suit : en planche, monte pour le press, descends pour plier les bras. Pour les push-up et les pull-up, c’est toi qui fais chaque répétition.'],
       ['Lâcher la barre', 'Sur les élans, un cercle se referme. Touche la scène quand il arrive sur l’anneau : une fois pour lâcher, une fois pour rattraper. Trop tard, et tu tombes.'],
-      ['Changer d’agrès', 'Touche un autre agrès au-dessus de tes figures : ton athlète descend, marche jusque-là et reprend. Les juges paient la variété, mais le chrono tourne.'],
-      ['Enchaîner', 'Chaque élément sans pause monte le combo. Surveille ton endurance : quand elle baisse, tes jambes tombent, tu trembles et ta note suit. À zéro, tu lâches.']];
+      ['Changer d’agrès', 'Touche un autre agrès au-dessus de tes figures : ton athlète descend, marche jusque-là et reprend. La variété monte ta note de créativité, mais le chrono tourne.'],
+      ['Enchaîner', 'Trois éléments liés font un combo. Mélange tenue, élan et force : c’est là que les juges montent leur note. Choisis la suite pendant le balancier, elle part toute seule au bon moment. Surveille ton endurance : quand elle baisse, tes jambes tombent, tu trembles et ta note suit. À zéro, tu lâches.']];
     let i = 0;
     const draw = () => {
       screen(`<div class="sp"></div><h2>${T[i][0]}</h2><p class="talk">${T[i][1]}</p><div class="sp"></div><p>${i + 1} sur ${T.length}</p><button class="btn main mid" id="ok" style="margin-top:8px">${i < T.length - 1 ? 'Suite' : 'Compris'}</button>`, 'solid');
@@ -672,22 +680,24 @@ async function qualif(m) {
   await enterStage(m, [D.CUPS[save.cup].id, 'qualif'], D.CUPS[save.cup].nom);
   game = G;
   $('#nMe').textContent = 'Toi'; $('#nHim').textContent = ''; $('#sHim').textContent = ''; scores(); $('#phase').textContent = 'Qualifs';
-  const p = runRound(meRound(m, g, save.stats)); game = G;
+  const p = runRound(meRound(m, g, save.stats, { time: 60 })); game = G;
   sound.bell(); say(['moi', 'go'], 2); banner('À toi', 'Un seul passage', 1300);
   await p;
   if (game !== G) return;
-  const mine = total(g.a) * (.75 + .25 * execution(g.a) / 100);
+  const mine = note45(cats(g.a));
   const T = [{ nom: 'Toi', s: mine, me: 1 }, ...D.field(save.cup).map((r) => ({ nom: r.nom, s: qScore(r) }))].sort((a, b) => b.s - a.s), rank = T.findIndex((x) => x.me) + 1, ok = rank <= 8;
   save.reserve = Math.min(1, current?.reserve ?? 1); if (ok) save.phase = 1; else save.days = 2;
   save.reserve = Math.min(1, .7 + .025 * save.stats.endu); gainXp(ok ? 60 : 20); trophies(); store();
   const list = news.slice(); endAll(); world.show([]); him.idle(-40, 0, 0); focus = me; me.idle(0, 0, 90); me.update(0); shot('result', 'hero', 0, .03, isLand() ? 1.2 : 2.3);
   say(ok ? ['qualifie', 'bruit'] : 'elimine', 2); world.cheer(ok ? 1 : .3); sound.cheer(ok ? 1 : .3); if (ok) { me.cheer(); world.confetti(); }
-  screen(`<h2>${ok ? `Qualifié, ${rank}${rank === 1 ? 'er' : 'e'} sur 16` : `${rank}e sur 16`}</h2><div class="sp"></div><div class="card roll"><div class="rank">${T.map((x, i) => `<div class="${x.me ? 'mine' : ''} ${i === 7 ? 'cut' : ''}"><b>${i + 1}</b><span>${x.nom}</span><em>${Math.round(x.s)}</em></div>`).join('')}</div>${ok ? '' : '<p style="margin:10px 0">Il fallait finir dans les huit. Tu as deux jours pour progresser, puis tu repasses les qualifications.</p>'}${newsHtml(list)}<button class="btn main mid stick" id="menu" style="margin-top:12px">${ok ? 'Voir le tableau' : 'Retour à l’entraînement'}</button></div>`, 'view side');
+  screen(`<h2>${ok ? `Qualifié, ${rank}${rank === 1 ? 'er' : 'e'} sur 16` : `${rank}e sur 16`}</h2><div class="sp"></div><div class="card roll"><div class="rank">${T.map((x, i) => `<div class="${x.me ? 'mine' : ''} ${i === 7 ? 'cut' : ''}"><b>${i + 1}</b><span>${x.nom}</span><em>${x.s.toFixed(1)}</em></div>`).join('')}</div>${ok ? '' : '<p style="margin:10px 0">Il fallait finir dans les huit. Tu as deux jours pour progresser, puis tu repasses les qualifications.</p>'}${newsHtml(list)}<button class="btn main mid stick" id="menu" style="margin-top:12px">${ok ? 'Voir le tableau' : 'Retour à l’entraînement'}</button></div>`, 'view side');
   on('#menu', () => (ok ? bracket(career) : career()));
 }
-// score attendu d'un engagé sur un passage
-const qScore = (r) => (215 + 30 * Math.pow(r.niv, 1.25)) * (.72 + .3 * r.tech) * (.8 + Math.random() * .34);
-
+// note d'un passage seul : chaque catégorie sur 10, la créativité sur 5
+const REF = { stat: 260, dyn: 130, force: 200, combo: 150, crea: 95 };
+const note45 = (c) => CATS.reduce((a, [k, , max]) => a + max * (1 - Math.exp(-c[k] / REF[k])), 0);
+// note attendue d'un engagé
+const qScore = (r) => 45 * (1 - Math.exp(-(.12 + r.niv * .105) * (.7 + .4 * r.tech))) * (.9 + Math.random() * .16);
 const rivalTraits = (r) => ({ force: r.niv * .9 + (r.tech - .75) * 9, endu: r.niv, equi: 5 });
 async function battle(m) {
   const passes = m.career && save.phase === 3 ? 3 : 2;
@@ -724,12 +734,23 @@ async function battle(m) {
   if (v.res === 0) v.res = total(g.a) >= total(g.b) ? 1 : -1;
   if (alive()) results(m, g, v, nm);
 }
+// Cinq juges se partagent les points de chaque catégorie entre les deux athlètes, au demi-point près, jamais à égalité.
 export function verdict(g) {
-  const near = (a, b) => (Math.abs(a - b) <= Math.max(a, b) * .03 ? 0 : a > b ? 1 : -1);
-  const rows = [['Statique', 'Valeur des figures tenues', g.a.stat, g.b.stat], ['Force et combos', 'Répétitions, élans, liaisons, variété', g.a.force, g.b.force], ['Exécution', 'Lignes, tremblements, chutes', execution(g.a), execution(g.b)]]
-    .map(([n, s, a, b]) => ({ n, s, a: Math.round(a), b: Math.round(b), w: near(a, b) }));
-  return { rows, res: Math.sign(rows.reduce((t, r) => t + r.w, 0)) };
+  const A = cats(g.a), B = cats(g.b), jury = D.JURY.map(([nom, eye]) => ({ nom, eye, a: 0, b: 0 }));
+  const rows = CATS.map(([k, n, max]) => {
+    const row = { k, n, max: max * 5, a: 0, b: 0 }, s = A[k] + B[k];
+    for (const j of jury) {
+      if (!s) { j.a += max / 2; j.b += max / 2; row.a += max / 2; row.b += max / 2; continue; }
+      const p = clamp(.5 + (A[k] / s - .5) * (j.eye === k ? 1.35 : 1.1) + (Math.random() - .5) * .07, 0, 1);
+      let a = Math.round(p * max * 2) / 2; if (a === max / 2) a += p >= .5 ? .5 : -.5;
+      j.a += a; j.b += max - a; row.a += a; row.b += max - a;
+    }
+    return row;
+  });
+  const a = jury.reduce((t, j) => t + j.a, 0), b = 225 - a, won = rows.reduce((t, r) => t + Math.sign(r.a - r.b), 0);
+  return { rows, jury, a, b, res: Math.sign(a - b) || Math.sign(won) };
 }
+const dec = (x) => (x % 1 ? x.toFixed(1).replace('.', ',') : String(x));
 async function results(m, g, v, nm) {
   current = null;
   $('#hud').hidden = true; $('#pauseB').hidden = true;
@@ -738,13 +759,13 @@ async function results(m, g, v, nm) {
   shot('result', 'result', 0, .03, 1.5);
   const win = v.res > 0;
   say('juges', 2);
-  screen(`<h2 id="ttl">Les juges délibèrent</h2><div class="sp"></div>${v.rows.map((r) => `<div class="judge"><span class="${r.w > 0 ? 'w' : ''}">${r.a}</span><b>${r.n}<small>${r.w > 0 ? 'Vote pour toi' : r.w < 0 ? 'Vote pour ' + m.rival.nom : 'Égalité'}</small></b><span class="${r.w < 0 ? 'w' : ''}">${r.b}</span></div>`).join('')}<div id="after"></div>`, 'side');
+  screen(`<h2 id="ttl">Les juges délibèrent</h2><div class="sp"></div>${v.rows.map((r) => `<div class="judge"><span class="${r.a > r.b ? 'w' : ''}">${dec(r.a)}</span><b>${r.n}<i><u style="width:${r.a / r.max * 100}%"></u></i></b><span class="${r.b > r.a ? 'w' : ''}">${dec(r.b)}</span></div>`).join('')}<div class="judge tot"><span class="${v.res > 0 ? 'w' : ''}">${dec(v.a)}</span><b>Total<small>${v.jury.map((j) => `${dec(j.a)}–${dec(j.b)}`).join(' · ')}</small></b><span class="${v.res < 0 ? 'w' : ''}">${dec(v.b)}</span></div><div id="after"></div>`, 'side');
   for (const j of scr.querySelectorAll('.judge')) { await wait(850); if (game !== g) return; j.classList.add('on'); sound.tick(3); }
   await wait(900);
   if (game !== g) return;
   $('#ttl').textContent = win ? 'Victoire' : `${m.rival.nom} l’emporte`;
   (win ? me : him).cheer(); world.cheer(1); sound.cheer(win ? 1 : .6); if (win) { sound.good(3); world.confetti(); }
-  let line = `Meilleur élément : ${Math.round(g.a.best)} points. Chutes : ${g.a.falls}.`, finalCup = null;
+  let line = `Plus long combo : ${g.a.long} éléments. Chutes : ${g.a.falls}.`, finalCup = null;
   if (win) { save.wins++; if (!g.a.falls) save.c.clean++; }
   const before = level();
   if (m.career) {
@@ -874,4 +895,12 @@ $('#load').classList.add('off');
 setTimeout(() => $('#load').remove(), 700);
 
 // accès pour les tests automatiques
-window.__t = { get r() { return current; }, get g() { return game; }, save, FIGS, LIST, D, advance, moveCam, world, camera, cam, me, him, sound, step(s) { for (let i = 0; i < s * 60; i++) advance(1 / 60); for (let i = 0; i < 40; i++) { moveCam(.05); world.update(.01, camera); } } };
+window.__t = { get r() { return current; }, get g() { return game; }, save, FIGS, LIST, D, advance, moveCam, world, camera, cam, me, him, sound, step(s) { for (let i = 0; i < s * 60; i++) advance(1 / 60); for (let i = 0; i < 40; i++) { moveCam(.05); world.update(.01, camera); } },
+  frame(s) { for (let i = 0; i < s * 60; i++) { advance(1 / 60); moveCam(1 / 60); world.update(1 / 60, camera); } },
+  // joue une suite donnée, sans erreur : pour regarder un enchaînement
+  play(ids, who) {
+    const app = FIGS[ids[0]].app; closeScreen(); demo = null; endAll(); freeAll = true; const R = { ...D.RIVALS[who || 'titan'], tech: 1, combos: [ids] };
+    if (who) him.setLook(R.look);
+    runRound({ athlete: who ? him : me, apps: [app], stats: emptyStats(), traits: { force: 10, endu: 10, equi: 10 }, time: 60, human: false, rival: R, reserve: 1, free: true });
+    current.free = false; shot('play', 'play', .52, .05);
+  } };

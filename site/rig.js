@@ -12,12 +12,12 @@ const rot = (axis, deg) => new Quaternion().setFromAxisAngle(axis, rad(deg));
 
 export const DEFAULTS = {
   th: 0, r: 1,            // épaules autour de la prise (0 = suspendu dessous, -180 = en appui dessus), extension des bras
-  tp: 0, ro: 0, ya: 0,    // inclinaison du corps, roulis, orientation
+  tp: 0, ro: 0, ya: 0, tw: 0, // inclinaison du corps, roulis, orientation, vrille autour de l'axe du corps
   sp: 0, hd: 0,           // colonne (+ gainage arrondi, - cambrure), tête
   sh: 0, pr: 0,           // épaules : élévation, protraction
   hL: 0, hR: 0, kL: 0, kR: 0, aL: 1.5, aR: 1.5, pt: 1, // hanches, genoux, écart, pointes
   wL: .25, wR: .25, yL: 0, yR: 0, // écartement et levée de chaque main
-  suL: 0, suR: 0, f2: 0, fp: 0, // supination de chaque main, appui sur deux doigts, appui sur les pouces
+  suL: 0, suR: 0, unL: 0, unR: 0, f2: 0, fp: 0, // supination de chaque main, prise paumes vers soi sous la barre, appui sur deux doigts, appui sur les pouces
   gi: 0,                  // élan : la main tourne librement autour de la barre
   gL: 1, gR: 1, fl: 24,   // main sur la prise, ouverture des coudes
   sx: 0,                  // décalage du corps sous la main porteuse
@@ -29,7 +29,7 @@ export const KEYS = Object.keys(DEFAULTS);
 // raccourcis d'écriture : h, k, a, w agissent des deux côtés
 export function S(o = {}, base = DEFAULTS) {
   const s = { ...base, ...o };
-  for (const [k, [l, r]] of Object.entries({ h: ['hL', 'hR'], k: ['kL', 'kR'], a: ['aL', 'aR'], w: ['wL', 'wR'], su: ['suL', 'suR'] })) {
+  for (const [k, [l, r]] of Object.entries({ h: ['hL', 'hR'], k: ['kL', 'kR'], a: ['aL', 'aR'], w: ['wL', 'wR'], su: ['suL', 'suR'], un: ['unL', 'unR'] })) {
     if (k in o) { s[l] = o[l] ?? o[k]; s[r] = o[r] ?? o[k]; delete s[k]; }
   }
   return s;
@@ -43,7 +43,8 @@ const basis = (y, hint) => {
 };
 const delta = (d0, h0, d1, h1) => basis(d1, h1).multiply(basis(d0, h0).invert());
 
-const MASS = { trunk: .497, head: .081, upper: .028, fore: .016, hand: .006, thigh: .1, shank: .0465, foot: .0145 };
+// segments du corps masculin d'après de Leva (1996) : part de la masse et place du centre de gravité
+const MASS = { trunk: .4346, head: .0694, upper: .0271, fore: .0162, hand: .0061, thigh: .1416, shank: .0433, foot: .0137 };
 
 export class Rig {
   constructor(root) {
@@ -100,7 +101,7 @@ export class Rig {
   handTarget(s, st, app, sgn) {
     const o = this.side[s], L = s === 'l';
     const G = v3(sgn * (L ? st.wL : st.wR), app.y + (L ? st.yL : st.yR), 0);
-    const al = -st.th;
+    let al = -st.th; al -= 360 * Math.round((al - 95) / 360); // un tour complet ramène la main au même endroit
     let d, palm;
     const su = L ? st.suL : st.suR;
     if (app.type === 'floor') return this.floorHand(o, st, sgn, G, su);
@@ -109,10 +110,18 @@ export class Rig {
       const over = Math.max(0, al - 70);
       let ah = al < 70 ? al : 70 + 25 * Math.tanh(over / 25);
       ah += 9 * Math.log1p(Math.exp((al - 196) / 10));
+      if (al < -70) ah = -70 - 25 * Math.tanh((-al - 70) / 25);
       ah += (al - ah) * st.gi;
       const c = Math.cos(rad(ah)), n = Math.sin(rad(ah));
       d = v3(0, c, n);
       palm = v3(0, -n, c);
+      const un = L ? st.unL : st.unR;
+      if (un > .001) {
+        // paumes vers soi : la main fait le tour de la barre par l'autre côté
+        const q0 = delta(o.hd, o.palm, d, palm), q = un > .999 ? delta(o.hd, o.palm, d, palm.clone().negate()) : new Quaternion().setFromAxisAngle(d, Math.PI * un * -sgn).multiply(q0);
+        const P = o.palm.clone().applyQuaternion(q);
+        return { W: G.clone().addScaledVector(d, -o.grip).addScaledVector(P, -.03), q, G };
+      }
       if (su > .001) {
         // supination : doigts vers l'arrière, dans le prolongement de l'avant-bras
         const q0 = delta(o.hd, o.palm, d, palm), d1 = v3(0, -.5, -.866), p1 = v3(0, -.866, .5);
@@ -157,7 +166,7 @@ export class Rig {
 
   solve(st, app) {
     const D = { Root: new Quaternion() };
-    const T = rot(AY, st.ya).multiply(rot(AX, st.tp)).multiply(rot(AZ, st.ro));
+    const T = rot(AY, st.ya).multiply(rot(AX, st.tp)).multiply(rot(AZ, st.ro)).multiply(rot(AY, st.tw));
     const tilt = (deg) => T.clone().multiply(rot(AX, deg));
     D.pelvis = tilt(-st.sp * .5);
     D.spine_01 = tilt(-st.sp * .2);
@@ -241,15 +250,15 @@ export class Rig {
   com(J) {
     const c = v3(0, 0, 0);
     const add = (p, q, t, m) => c.addScaledVector(p.clone().lerp(q, t), m);
-    add(J.pelvis, J.neck_01, .52, MASS.trunk);
+    add(J.thigh_l.clone().lerp(J.thigh_r, .5), J.neck_01, .4862, MASS.trunk); // milieu des hanches à C7
     add(J.head, J.crown, .5, MASS.head);
     for (const s of ['l', 'r']) {
-      add(J['upperarm_' + s], J['lowerarm_' + s], .44, MASS.upper);
-      add(J['lowerarm_' + s], J['hand_' + s], .43, MASS.fore);
+      add(J['upperarm_' + s], J['lowerarm_' + s], .5772, MASS.upper);
+      add(J['lowerarm_' + s], J['hand_' + s], .4574, MASS.fore);
       add(J['hand_' + s], J['hand_' + s], 0, MASS.hand);
-      add(J['thigh_' + s], J['calf_' + s], .43, MASS.thigh);
-      add(J['calf_' + s], J['foot_' + s], .43, MASS.shank);
-      add(J['foot_' + s], J['ball_' + s], .5, MASS.foot);
+      add(J['thigh_' + s], J['calf_' + s], .4095, MASS.thigh);
+      add(J['calf_' + s], J['foot_' + s], .4459, MASS.shank);
+      add(J['foot_' + s], J['ball_' + s], .6, MASS.foot);
     }
     return c;
   }
@@ -283,13 +292,20 @@ export class Rig {
     return s;
   }
 
+  // vol : le bassin est placé pour que le centre de gravité passe exactement où on le demande
+  float(st, app, x, y, z) {
+    const c = this.com(this.solve({ ...st, f: 1, fx: 0, fy: 0, fz: 0 }, app).J);
+    return { ...st, f: 1, fx: x - c.x, fy: y - c.y, fz: z - c.z };
+  }
+
   // hauteur du bassin pour que le pied le plus bas touche le sol
   stand(st, app) {
     const J = this.solve(st, app).J;
     return { ...st, fy: st.fy - Math.min(J.foot_l.y - .085, J.ball_l.y - .02, J.foot_r.y - .085, J.ball_r.y - .02) };
   }
 
-  apply(st, app, offset) {
+  // flip : l'athlète est passé de l'autre côté de la barre, tout est tourné d'un demi-tour
+  apply(st, app, offset, flip) {
     const { D, root, J } = this.solve(st, app);
     const done = new Map();
     for (const b of this.order) {
@@ -301,6 +317,8 @@ export class Rig {
     }
     // la racine du squelette est au sol : on convertit la position voulue du bassin
     this.root.position.copy(root).sub(this.R.pelvis.p);
+    this.root.quaternion.set(0, flip ? 1 : 0, 0, flip ? 0 : 1);
+    if (flip) { this.root.position.x *= -1; this.root.position.z *= -1; for (const k in J) { J[k].x *= -1; J[k].z *= -1; } }
     if (offset) this.root.position.add(offset);
     this.root.updateMatrixWorld(true);
     return J;
@@ -328,14 +346,16 @@ export class Rig {
 // ---------- trajectoires ----------
 // Interpolation d'Hermite monotone : vitesse continue aux points de passage, arrêt seulement au départ et à l'arrivée.
 export class Track {
-  constructor(keys) {
+  // v0 : vitesse déjà acquise au départ, pour enchaîner sans marquer d'arrêt
+  constructor(keys, v0, v1) {
     this.k = keys;
     this.end = keys[keys.length - 1].t;
     const n = keys.length;
     this.m = keys.map((key, i) => {
       const m = {};
       for (const p of KEYS) {
-        if (i === 0 || i === n - 1) { m[p] = 0; continue; }
+        if (i === 0 && v0) { const s = (keys[1].s[p] - key.s[p]) / (keys[1].t - key.t), v = v0[p] || 0; m[p] = v * s < 0 ? v : Math.sign(v) * Math.min(Math.abs(v), Math.max(3 * Math.abs(s), 30 * (p === 'th' || p === 'tp'))); continue; }
+        if (i === 0 || i === n - 1) { m[p] = i && v1 ? v1[p] || 0 : 0; continue; }
         const a = (key.s[p] - keys[i - 1].s[p]) / (key.t - keys[i - 1].t);
         const b = (keys[i + 1].s[p] - key.s[p]) / (keys[i + 1].t - key.t);
         m[p] = a * b <= 0 ? 0 : Math.sign(a) * Math.min(Math.abs(a + b) / 2, 3 * Math.min(Math.abs(a), Math.abs(b)));

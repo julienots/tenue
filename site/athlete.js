@@ -99,6 +99,7 @@ export class Athlete {
     this.setLook(look);
     this.time = Math.random() * 20;
     this.err = 0; this.effort = 0; this.tension = 0; this.fatigue = 0; this.speed = 1;
+    this.flip = 0; // 1 : passé de l'autre côté de la barre, dos au public
     this.idle(0, 0, 0);
   }
   setLook(l) {
@@ -113,7 +114,7 @@ export class Athlete {
     this.mats.poignet?.color.set(l.wrap || '#18181b');
   }
   idle(x, z, ya) {
-    this.mode = 'idle';
+    this.mode = 'idle'; this.flip = 0;
     this.app = 'bar';
     this.fig = RESTS.bar;
     this.offset.set(x, 0, z);
@@ -123,19 +124,28 @@ export class Athlete {
   }
   cheer() { this.cheerT = 1.6; }
   start(app) {
-    this.app = app;
+    this.app = app; this.flip = 0;
     this.offset.fromArray(APPS[app].pos);
     this.play(mount(this.rig, app), RESTS[app], 'mount');
   }
   leave() { this.play(dismount(this.rig, this.app, this.base()), RESTS[this.app], 'leave'); }
-  base() { return this.track ? this.track.sample(this.t) : this.fig.s; }
+  base() { const s = this.track ? this.track.sample(this.t) : this.fig.s; return s.flip ? { ...s, flip: 0 } : s; }
+  // vitesse du corps à cet instant : le mouvement suivant part avec, il ne s'arrête pas pour repartir
+  get vel() {
+    if (!this.track || !/dyn|move/.test(this.mode)) return undefined;
+    const h = .012, a = this.track.sample(Math.max(0, this.t - h)), b = this.track.sample(this.t), v = {}; if ((a.flip || 0) !== (b.flip || 0)) return undefined;
+    for (const k in b) v[k] = (b[k] - a[k]) / h * this.speed; return v;
+  }
+  // fin d'un élan : si la reprise s'est faite de l'autre côté, l'athlète y reste
+  turn() { if (this.mode === 'dyn') { this.flip ^= this.track.sample(this.t).flip || 0; this.fig = RESTS[this.app]; } }
   play(track, fig, mode) { this.track = track; this.t = 0; this.next = fig; this.mode = mode; this.since = 0; }
   go(fig, speed = 1) {
-    this.speed = speed;
-    this.play(route(this.fig, this.base(), fig), fig, 'move');
+    const s = this.base(), v = this.vel;
+    this.turn(); this.speed = speed;
+    this.play(route(this.fig, s, fig, v), fig, 'move');
   }
   // élan, lâcher ou sortie : le mouvement est joué tel quel
-  launch(fig, speed = 1) { this.speed = speed; this.play(fig.track, fig, 'dyn'); }
+  launch(fig, e = fig, t = 0) { this.turn(); this.speed = 1; this.play(e.track, fig, 'dyn'); this.t = t; }
   // lâcher raté : on retombe sur ses pieds
   drop() {
     const s = this.state, w = APPS[this.app], J = this.rig.solve(s, w).J, y0 = J.pelvis.y, z = Math.max(-1.5, Math.min(1.5, J.pelvis.z * 1.15));
@@ -143,11 +153,12 @@ export class Athlete {
     const land = { ...standing(this.rig, { fz: z, tp: 40, h: 104, k: 112, sp: 22, ax: .5, ay: -.5, az: .7, bx: .5, by: -.5, bz: .7 }) }, st = standing(this.rig, { fz: z });
     const air = Math.max(.18, Math.sqrt(2 * Math.max(y0 - land.fy, .05) / 9.81)), a = { ...s, f: 1, fx: 0, fy: y0, fz: J.pelvis.z, gL: 0, gR: 0 }, off = { tp: turn, ya };
     const mid = { ...a, fy: y0 - (y0 - land.fy) * .25, tp: s.tp + (turn + 12 - s.tp) * .6, ya, ax: .7, ay: .2, az: .5, bx: .7, by: .2, bz: .5 };
+    this.turn();
     this.play(new Track([{ t: 0, s: a }, { t: air * .5, s: mid }, { t: air, s: { ...land, fy: land.fy + .12, tp: turn + 18, hL: 40, hR: 40, kL: 42, kR: 42, ya } }, { t: air + .2, s: { ...land, tp: land.tp + turn, ya } }, { t: air + .75, s: { ...land, tp: land.tp + turn, ya } }, { t: air + 1.35, s: { ...st, tp: st.tp + turn, ya } }]), RESTS[this.app], 'leave');
     this.falling = true;
   }
   // position au sol, dans le monde
-  get ground() { const J = this.rig.solve(this.state, APPS[this.app]).J; return [this.offset.x + J.pelvis.x, this.offset.z + J.pelvis.z]; }
+  get ground() { const J = this.rig.solve(this.state, APPS[this.app]).J, k = this.flip ? -1 : 1; return [this.offset.x + J.pelvis.x * k, this.offset.z + J.pelvis.z * k]; }
   // marche jusqu'à l'agrès, en contournant ce qui gêne
   walk(app, toFace = 0) {
     const [x0, z0] = this.ground, P = Array.isArray(app) ? app : APPS[app].pos, low = app === 'para' || app === 'sol';
@@ -156,9 +167,9 @@ export class Athlete {
     const pts = [[x0, z0], ...(cross ? [[side * .95, pz + (z0 > z1 ? .75 : -.75)], [side * .95, pz + (z0 > z1 ? -.75 : .75)]] : []), [x1, z1]];
     // courbe lissée puis relevé des distances
     const C = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
-    const ya = this.mode === 'idle' ? this.stand.ya : 0;
-    this.path = { C, len: Math.max(C.getLength(), .05), d: 0, v: 0, ya, ph: 0, face: toFace, from: { ...this.state, fx: 0, fz: 0, ya: ((this.state.ya + 180) % 360 + 360) % 360 - 180, tp: ((this.state.tp + 180) % 360 + 360) % 360 - 180 }, t: 0, app, z1: Array.isArray(app) ? 0 : low ? -.32 : -.04 };
-    this.offset.set(x0, 0, z0); this.app = 'bar'; this.mode = 'walk'; this.track = null; this.since = 0; this.falling = false;
+    const half = this.flip ? 180 : 0, ya = this.mode === 'idle' ? this.stand.ya : half;
+    this.path = { C, len: Math.max(C.getLength(), .05), d: 0, v: 0, ya, ph: 0, face: toFace, from: { ...this.state, fx: 0, fz: 0, ya: ((this.state.ya + half + 180) % 360 + 360) % 360 - 180, tp: ((this.state.tp + 180) % 360 + 360) % 360 - 180 }, t: 0, app, z1: Array.isArray(app) ? 0 : low ? -.32 : -.04 };
+    this.offset.set(x0, 0, z0); this.app = 'bar'; this.flip = 0; this.mode = 'walk'; this.track = null; this.since = 0; this.falling = false;
   }
   walking(dt) {
     const w = this.path, left = w.len - w.d;
@@ -226,6 +237,7 @@ export class Athlete {
           if (this.mode === 'rep') { ev = this.phase === 'down' ? 'low' : 'top'; if (this.phase === 'down') this.phase = 'wait'; else { this.track = null; this.mode = 'hold'; } }
           else {
             const was = this.mode;
+            if (was === 'dyn') { this.flip ^= st.flip || 0; st.flip = 0; }
             this.fig = this.next; this.track = null; this.since = 0;
             const out = was === 'leave' || (was === 'dyn' && this.fig.exit);
             if (was === 'dyn') this.fig = RESTS[this.app];
@@ -278,7 +290,7 @@ export class Athlete {
       const J = this.rig.solve(st, APPS[this.app]).J, y = Math.min(J.foot_l.y - .085, J.ball_l.y - .02, J.foot_r.y - .085, J.ball_r.y - .02);
       if (y < 0) { const fix = Math.min(-y, .12) / Math.max(st.f, .3); st = { ...st, fy: st.fy + fix }; }
     }
-    this.J = this.rig.apply(st, APPS[this.app], this.offset);
+    this.J = this.rig.apply(st, APPS[this.app], this.offset, this.flip ^ (st.flip || 0));
     return ev;
   }
 }

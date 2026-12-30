@@ -1,0 +1,2 @@
+# tenues qui traversent la barre ou le sol, ou dont le poids n'est pas au-dessus de la prise
+cd "$(dirname "$0")/.."; node dev/lab.js x "F.LIST.flatMap(f=>[['',f.s],['·bas',f.s2]].filter(x=>x[1]&&f.kind!=='dyn').map(([n,s])=>{const J=rig.solve(s,F.APPS[f.app]).J,c=rig.clearance(J,F.APPS[f.app]);return [f.id+n,c.bar.toFixed(2),c.floor.toFixed(2),Math.abs(rig.com(J).z).toFixed(3),s.th.toFixed(0)].join(' ')})).filter(s=>{const p=s.split(' ');return +p[1]<0||+p[2]<-.03||+p[3]>.02})"
