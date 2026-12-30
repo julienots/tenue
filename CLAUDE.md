@@ -49,4 +49,4 @@ En cours, pas encore branché au jeu : les nouveaux corps, dossier `atelier/`.
 - Retenus : chaussures shoes05 et shoes06, cheveux short01, short04 et afro01, peaux young_caucasian_male et young_african_male, relief `skin_male_african_middleage_NRM`. Ne pas prendre les pièces marquées AGPL dans leur `.mhclo`.
 - Suite prévue : un fichier binaire (topologie partagée, positions et articulations par athlète), un module qui monte le corps dans le jeu, une nouvelle peau, puis public et juges avec les mêmes pièces.
 Reste ensuite : lieux et agrès, barre qui fléchit, textes qui se chevauchent en jeu, speaker, sons, test de migration d'une ancienne sauvegarde, contrôle final complet, statuts des écarts dans `docs/REFERENCES.md`, APK (augmenter versionCode, demander la clé).
-L'APK du dépôt est toujours l'ancienne 2.0.
+L'APK du dépôt est toujours l'ancienne 2.0. Le manifeste est passé en 2.5 (versionCode 3) : il reste à lancer `apk/build.sh` avec la clé. Contrôlé sur les fichiers livrés : partie, duel, menus, reprise d'une sauvegarde v2. Pas refait : carrière complète, tous les lieux.
